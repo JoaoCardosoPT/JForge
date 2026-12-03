@@ -5,7 +5,88 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+type DiscordResource = {
+  id: string;
+  name: string;
+  type?: number;
+}
+
+async function getDiscordList(path: string): Promise<DiscordResource[]> {
+    const token = process.env.DISCORD_BOT_TOKEN;
+
+    if (!token) {
+        throw Object.assign(new Error("Discord not configured"), {
+            statusCode: 503,
+        });
+    }
+
+    const signal = AbortSignal.timeout(10_000);
+    let response: Response;
+
+    try {
+        response = await fetch(`https://discord.com/api/v10${path}`, {
+            headers: { Authorization: `Bot ${token}` },
+            signal,
+        });
+    } catch {
+        throw Object.assign(new Error("Not possible to connect with discord"), {
+            statusCode: signal.aborted ? 504 : 502,
+        });
+    }
+
+    if (!response.ok) {
+        const status = response.status;
+        throw Object.assign(new Error(`HTTP Discord Response : ${status}.`), {
+            statusCode: [403, 404, 429].includes(status) ? status : 502,
+        });
+    }
+
+    const items: unknown = await response.json();
+
+    if (!Array.isArray(items)) {
+        throw Object.assign(new Error("Discord returned a invalid list"), {
+            statusCode: 502,
+        });
+    }
+
+    return items.map((item: unknown) => {
+        if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string") {
+            throw Object.assign(new Error("Discord returned a invalid resourse"), {
+                statusCode: 502,
+            });
+        }
+
+        const resource: DiscordResource = { id: item.id, name: item.name };
+        if (typeof item.type === "number") resource.type = item.type;
+        return resource;
+    });
+}
+
+
 const discordRoutes: FastifyPluginAsync = async (fastify) => {
+    fastify.get("/servers", { onRequest: apiKeyAuth }, async () => {
+        return getDiscordList("/users/@me/guilds");
+    });
+
+    fastify.get<{ Params: { serverId: string } }>(
+        "/servers/:serverId/channels",
+        {
+            onRequest: apiKeyAuth,
+            schema: {
+                params: {
+                    type: "object",
+                    required: ["serverId"],
+                    properties: {
+                        serverId: { type: "string", pattern: "^[0-9]{1,20}$" },
+                    },
+                },
+            },
+        },
+        async (request) => {
+            return getDiscordList(`/guilds/${request.params.serverId}/channels`);
+        },
+    );
+
     fastify.post<{
         Params: {channelId: string};
         Body: {content: string };
