@@ -1,0 +1,37 @@
+.discord-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 32rem;
+  margin-top: 2rem;
+}
+
+.discord-form h2,
+.discord-form p {
+  margin: 0;
+}
+
+.discord-form .discord-field {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.discord-form input,
+.discord-form textarea,
+.discord-form button {
+  padding: 0.65rem 0.85rem;
+  font: inherit;
+}
+
+.discord-form textarea {
+  resize: vertical;
+}
+
+.discord-form button {
+  justify-self: start;
+  cursor: pointer;
+}
+
+.discord-form button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
