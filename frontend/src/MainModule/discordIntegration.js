@@ -15,34 +15,23 @@ export const discordActions = [
   { id: 'remove_member_role', label: 'Remove member role', group: 'Members', icon: 'member-remove', fields: ['memberId', 'roleId'] },
 ];
 
-export const previewServers = [
-  {
-    id: 'demo-community', name: 'JFORGE Community',
-    channelId: [['general', '# general'], ['announcements', '# announcements']],
-    threadId: [['introductions', 'Introductions']], memberId: [['alex', 'Alex']],
-    roleId: [['contributor', 'Contributor'], ['moderator', 'Moderator']],
-  },
-  {
-    id: 'demo-workspace', name: 'Team workspace',
-    channelId: [['team-chat', '# team-chat'], ['releases', '# releases']],
-    threadId: [['release-notes', 'Release notes']], memberId: [['sam', 'Sam']],
-    roleId: [['maintainer', 'Maintainer'], ['reviewer', 'Reviewer']],
-  },
-];
-
 export function getAction(id) {
   return discordActions.find((action) => action.id === id);
 }
 
-export function previewConfig(action, source = {}) {
-  const server = previewServers.find(({ id }) => id === source.serverId) ?? previewServers[0];
-  const config = { action: action?.id ?? 'new_message', serverId: server.id };
-  const defaults = { content: 'Hello from JFORGE! 👋', messageId: '100000000000000001', limit: '10', emoji: '👋', threadName: 'Discussion' };
+const discordIdPattern = /^[0-9]{1,20}$/;
+
+export function createDiscordConfig(action, source = {}) {
+  const hasServer = discordIdPattern.test(source.serverId ?? '');
+  const config = {
+    action: action?.id ?? 'new_message',
+    serverId: hasServer ? source.serverId : '',
+  };
+  const defaults = { content: 'Hello from JFORGE!', limit: '10', emoji: '👋', threadName: 'Discussion' };
   for (const field of action?.fields ?? ['channelId']) {
-    const choices = server[field];
-    config[field] = choices
-      ? (choices.find(([id]) => id === source[field]) ?? choices[0])[0]
-      : defaults[field];
+    config[field] = field === 'channelId' && hasServer && discordIdPattern.test(source.channelId ?? '')
+      ? source.channelId
+      : defaults[field] ?? '';
   }
   return config;
 }

@@ -5,7 +5,8 @@ import DiscordActionIcon from './DiscordActionIcon';
 import DiscordActionPicker from './DiscordActionPicker';
 import WorkflowIcon from './WorkflowIcon';
 
-export default function WorkflowCanvas({ nodes, selectedId, view, surfaceRef, onSelect, onAdd, onAppend, onMove, onViewChange }) {
+export default function WorkflowCanvas({ nodes, selectedId, enteringNodeId, view, targetZoom, surfaceRef,
+  onSelect, onAdd, onAppend, onMove, onNodeEnterEnd, onViewChange, onAnimateView, onStopViewAnimation }) {
   const [picker, setPicker] = useState(null);
   const gestureRef = useRef(null);
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
@@ -13,9 +14,13 @@ export default function WorkflowCanvas({ nodes, selectedId, view, surfaceRef, on
 
   function startGesture(event) {
     if (event.button !== 0 || !event.isPrimary || gestureRef.current || event.target.closest('.node-add')) return;
+    onStopViewAnimation();
     const button = event.target.closest('[data-node-id]');
     const node = button && nodes.find((item) => item.id === button.dataset.nodeId);
-    if (node) onSelect(node.id);
+    if (node) {
+      onSelect(node.id);
+      if (node.id === enteringNodeId) onNodeEnterEnd(node.id);
+    }
     gestureRef.current = {
       pointerId: event.pointerId,
       clientX: event.clientX, clientY: event.clientY,
@@ -62,10 +67,16 @@ export default function WorkflowCanvas({ nodes, selectedId, view, surfaceRef, on
   }
 
   function changeZoom(step) {
-    onViewChange((current) => ({
+    if (gestureRef.current) return;
+    onAnimateView((current) => ({
       ...current,
       zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.zoom + step)),
     }));
+  }
+
+  function fitToView() {
+    if (gestureRef.current) return;
+    onAnimateView(fitNodes(nodes, surfaceRef.current.getBoundingClientRect()));
   }
 
   const offsetX = -view.x * view.zoom;
@@ -92,13 +103,19 @@ export default function WorkflowCanvas({ nodes, selectedId, view, surfaceRef, on
               const x1 = parent.position.x + NODE_WIDTH / 2 + CONNECTOR_LENGTH;
               const x2 = node.position.x - NODE_WIDTH / 2;
               const bend = Math.max(24, Math.abs(x2 - x1) / 2);
-              return <path key={node.id} d={`M ${x1} ${parent.position.y} C ${x1 + bend} ${parent.position.y}, ${x2 - bend} ${node.position.y}, ${x2} ${node.position.y}`} />;
+              return <path key={node.id} pathLength="1" data-entering={node.id === enteringNodeId ? '' : undefined}
+                d={`M ${x1} ${parent.position.y} C ${x1 + bend} ${parent.position.y}, ${x2 - bend} ${node.position.y}, ${x2} ${node.position.y}`} />;
             })}
           </svg>
           {nodes.map((node) => {
             const action = getAction(node.config.action);
+            const entrance = nodesById.has(node.parentId) ? 'connected' : 'standalone';
             return <div key={node.id} className="canvas-node-group" data-selected={node.id === selectedId}
-              style={{ left: node.position.x, top: node.position.y }}>
+              data-entering={node.id === enteringNodeId ? entrance : undefined}
+              style={{ left: node.position.x, top: node.position.y }}
+              onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) onNodeEnterEnd(node.id);
+              }}>
               <button id={`workflow-node-${node.id}`} type="button" className="workflow-node" data-node-id={node.id}
                 aria-pressed={node.id === selectedId} onClick={() => onSelect(node.id)}>
                 {action ? <DiscordActionIcon name={action.icon} size={28} /> : <WorkflowIcon name="discord" size={32} />}
@@ -121,15 +138,15 @@ export default function WorkflowCanvas({ nodes, selectedId, view, surfaceRef, on
       {!nodes.length && <p className="canvas-empty">Add Discord to start your workflow.</p>}
       <div className="canvas-controls" role="group" aria-label="Canvas view">
         <button type="button" className="canvas-fit" aria-label="Fit workflow to view"
-          disabled={!nodes.length} onClick={() => onViewChange(fitNodes(nodes, surfaceRef.current.getBoundingClientRect()))}>
+          disabled={!nodes.length} onClick={fitToView}>
           <WorkflowIcon name="fit" />
         </button>
         <div className="canvas-zoom">
-          <button type="button" aria-label="Zoom out" disabled={view.zoom <= MIN_ZOOM} onClick={() => changeZoom(-0.25)}>
+          <button type="button" aria-label="Zoom out" disabled={targetZoom <= MIN_ZOOM} onClick={() => changeZoom(-0.25)}>
             <WorkflowIcon name="minus" />
           </button>
-          <output aria-label="Zoom level">{Math.round(view.zoom * 100) || '<1'}%</output>
-          <button type="button" aria-label="Zoom in" disabled={view.zoom >= MAX_ZOOM} onClick={() => changeZoom(0.25)}>
+          <output aria-label="Zoom level">{Math.round(targetZoom * 100) || '<1'}%</output>
+          <button type="button" aria-label="Zoom in" disabled={targetZoom >= MAX_ZOOM} onClick={() => changeZoom(0.25)}>
             <WorkflowIcon name="plus" />
           </button>
         </div>

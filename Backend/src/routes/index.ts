@@ -3,7 +3,7 @@
 */
 
 import type { FastifyPluginAsync } from 'fastify';
-import discordRoutes = require('../config/integrations/discord/routes');
+import discordRoutes from "../config/integrations/discord/discord.routes";
 
 const routes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/', async () => {

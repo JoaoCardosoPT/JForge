@@ -3,11 +3,11 @@ import WorkflowIcon from './MainModule/WorkflowIcon';
 import './MainModule/workflow.css';
 import WorkflowMenu from './workflowdashboard/WorkflowMenu';
 import useWorkflowDrafts from './features/workflows/useWorkflowDrafts';
-import { useWorkflowId, workflowHref, workflowMenuHref } from './workflowRoutes';
+import { dashboardHref, useAppRoute, workflowHref, workflowMenuHref } from './workflowRoutes';
 
 export default function App() {
-  const workflowId = useWorkflowId();
-  const { drafts, saveDraft, storageError } = useWorkflowDrafts();
+  const { isDashboard, workflowId } = useAppRoute();
+  const { drafts, saveDraft, deleteDraft, storageError } = useWorkflowDrafts();
   const workflow = drafts.find((draft) => draft.id === workflowId);
 
   function createWorkflow(name) {
@@ -17,11 +17,13 @@ export default function App() {
   }
 
   return (
-    <div className="workflow-app">
+    <div className={workflow ? 'workflow-app' : 'workflow-app workflow-dashboard'}>
       <header className="app-header">
         <nav aria-label="Main navigation" className="app-nav">
-          <a href={workflowMenuHref} aria-current={workflow ? 'location' : 'page'}><WorkflowIcon name="workflows" />Workflows</a>
-          <button type="button" disabled><WorkflowIcon name="play" />Executions</button>
+          <a href={workflowMenuHref} aria-current={isDashboard ? undefined : workflow ? 'location' : 'page'}>
+            <WorkflowIcon name="workflows" />Workflows
+          </a>
+          <a href={dashboardHref} aria-current={isDashboard ? 'page' : undefined}>Dashboard</a>
           <button type="button" disabled><WorkflowIcon name="settings" />Settings</button>
         </nav>
         <div className="app-links">
@@ -33,11 +35,17 @@ export default function App() {
           </button>
         </div>
       </header>
-      {workflow ? (
+      {isDashboard ? (
+        <main className="dashboard-coming-soon" aria-labelledby="dashboard-title">
+          <div className="dashboard-clock" aria-hidden="true">??<span>:</span>??</div>
+          <h1 id="dashboard-title">Coming soon</h1>
+        </main>
+      ) : workflow ? (
         <WorkflowEditor key={workflow.id} workflow={workflow}
           onNodesChange={(nodes) => saveDraft({ ...workflow, nodes })} />
       ) : (
-        <WorkflowMenu workflows={drafts} onCreate={createWorkflow} missingWorkflow={Boolean(workflowId)} />
+        <WorkflowMenu workflows={drafts} onCreate={createWorkflow} onDelete={deleteDraft}
+          missingWorkflow={Boolean(workflowId)} />
       )}
       {storageError && (
         <p className="workflow-storage-error" role="alert">

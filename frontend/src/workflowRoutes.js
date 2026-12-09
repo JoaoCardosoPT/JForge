@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 export const workflowMenuHref = '#/workflows';
+export const dashboardHref = '#/dashboard';
 
 export function workflowHref(id) {
   return `${workflowMenuHref}/${id}`;
@@ -11,10 +12,14 @@ function subscribe(listener) {
   return () => window.removeEventListener('hashchange', listener);
 }
 
-function currentWorkflowId() {
-  return window.location.hash.match(/^#\/workflows\/([^/]+)$/)?.[1] ?? null;
+function currentHash() {
+  return window.location.hash;
 }
 
-export function useWorkflowId() {
-  return useSyncExternalStore(subscribe, currentWorkflowId);
+export function useAppRoute() {
+  const hash = useSyncExternalStore(subscribe, currentHash);
+  return {
+    isDashboard: hash === dashboardHref,
+    workflowId: hash.match(/^#\/workflows\/([^/]+)$/)?.[1] ?? null,
+  };
 }

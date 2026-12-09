@@ -57,5 +57,15 @@ export default function useWorkflowDrafts() {
     setDrafts((current) => replaceDraft(current, draft.id, draft));
   }
 
-  return { drafts, saveDraft, storageError };
+  function deleteDraft(id) {
+    try {
+      localStorage.removeItem(prefix + id);
+    } catch {
+      return false;
+    }
+    setDrafts((current) => replaceDraft(current, id, null));
+    return true;
+  }
+
+  return { drafts, saveDraft, deleteDraft, storageError };
 }

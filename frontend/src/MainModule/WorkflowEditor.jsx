@@ -2,22 +2,34 @@ import { useRef, useState } from 'react';
 import { validateDiscordMessage } from '../features/discord/discordMessageRules';
 import { sendMessage } from '../features/discord/sendMessage';
 import { childPosition, nextNodePosition, revealNode } from './canvasGeometry';
-import { previewConfig } from './discordIntegration';
+import { createDiscordConfig } from './discordIntegration';
 import IntegrationPalette from './IntegrationPalette';
 import NodeInspector from './NodeInspector';
+import useCanvasView from './useCanvasView';
 import WorkflowCanvas from './WorkflowCanvas';
 import WorkflowToolbar from './WorkflowToolbar';
 
 export default function WorkflowEditor({ workflow, onNodesChange }) {
   const { name, nodes } = workflow;
   const [selectedId, setSelectedId] = useState(null);
+  const [enteringNodeId, setEnteringNodeId] = useState(null);
   const surfaceRef = useRef(null);
-  const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
+  const { view, targetZoom, setView, animateView, stopViewAnimation } = useCanvasView();
   const [isTesting, setIsTesting] = useState(false);
   const [testFeedback, setTestFeedback] = useState('');
   const selectedNode = nodes.find((node) => node.id === selectedId);
   const legacyMessage = selectedNode && !selectedNode.kind;
   const canTest = legacyMessage && Object.keys(validateDiscordMessage(selectedNode.config)).length === 0;
+
+  function insertNode(node) {
+    onNodesChange([...nodes, node]);
+    setSelectedId(node.id);
+    setEnteringNodeId(node.id);
+  }
+
+  function finishNodeEntrance(id) {
+    setEnteringNodeId((current) => current === id ? null : current);
+  }
 
   function addDiscordNode(dropPosition) {
     const position = dropPosition ?? nextNodePosition(nodes, view);
@@ -26,25 +38,23 @@ export default function WorkflowEditor({ workflow, onNodesChange }) {
       kind: 'event',
       name: 'Discord event',
       position,
-      config: previewConfig(),
+      config: createDiscordConfig(),
     };
-    onNodesChange([...nodes, node]);
-    setSelectedId(node.id);
+    insertNode(node);
     const bounds = surfaceRef.current.getBoundingClientRect();
     const startView = dropPosition ? view : {
       ...view, x: position.x + (bounds.width >= 600 ? bounds.width * 0.2 / view.zoom : 0), y: position.y,
     };
-    setView(revealNode(position, startView, bounds));
+    animateView(revealNode(position, startView, bounds));
   }
 
   function appendAction(source, action) {
     const node = {
       id: crypto.randomUUID(), kind: 'action', name: action.label, parentId: source.id,
-      position: childPosition(nodes, source), config: previewConfig(action, source.config),
+      position: childPosition(nodes, source), config: createDiscordConfig(action, source.config),
     };
-    onNodesChange([...nodes, node]);
-    setSelectedId(node.id);
-    setView(revealNode(node.position, view, surfaceRef.current.getBoundingClientRect()));
+    insertNode(node);
+    animateView(revealNode(node.position, view, surfaceRef.current.getBoundingClientRect()));
     return node.id;
   }
 
@@ -79,8 +89,10 @@ export default function WorkflowEditor({ workflow, onNodesChange }) {
         showLiveTest={legacyMessage} channelId={selectedNode?.config.channelId} feedback={testFeedback} />
       <div className="editor-workspace">
         <IntegrationPalette onAdd={addDiscordNode} />
-        <WorkflowCanvas nodes={nodes} selectedId={selectedId} view={view} surfaceRef={surfaceRef} onAppend={appendAction}
-          onSelect={setSelectedId} onAdd={addDiscordNode} onMove={moveNode} onViewChange={setView} />
+        <WorkflowCanvas nodes={nodes} selectedId={selectedId} enteringNodeId={enteringNodeId} view={view}
+          targetZoom={targetZoom} surfaceRef={surfaceRef} onAppend={appendAction} onSelect={setSelectedId}
+          onAdd={addDiscordNode} onMove={moveNode} onNodeEnterEnd={finishNodeEntrance} onViewChange={setView}
+          onAnimateView={animateView} onStopViewAnimation={stopViewAnimation} />
         <NodeInspector node={selectedNode} onSave={saveNodeConfig} />
       </div>
     </main>
