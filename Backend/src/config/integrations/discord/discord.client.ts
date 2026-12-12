@@ -29,15 +29,13 @@ export class DiscordClient {
             },
         );
 
-        const data = await response.json();
-
         if (!response.ok) {
-            throw new Error(
-                `DISCORD_HTTP_${response.status}`,
-            );
+            throw Object.assign(new Error(`Discord request failed (HTTP ${response.status}).`), {
+                statusCode: [403, 404, 429].includes(response.status) ? response.status : 502,
+            });
         }
 
-        return data as T;
+        return await response.json() as T;
     }
 }
 

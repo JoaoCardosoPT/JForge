@@ -1,12 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { DiscordClient } from "./discord.client";
 import { DiscordService } from "./discord.service";
-import { listChannelsSchema, sendMessageSchema } from "./discord.schemas";
+import { fetchMessageSchema, listChannelsSchema, listMessagesSchema, sendMessageSchema } from "./discord.schemas";
 import { apiKeyAuth } from "../../../middleware/api_key";
 
 const discordClient = new DiscordClient();
 const discordService = new DiscordService(discordClient);
-
 
 const discordRoutes: FastifyPluginAsync = async (fastify) => {
     fastify.get("/servers", { onRequest: apiKeyAuth }, async () => {
@@ -22,6 +21,34 @@ const discordRoutes: FastifyPluginAsync = async (fastify) => {
         async (request) => {
             return discordService.listChannels(request.params.serverId);
         },
+    );
+
+    fastify.get<{
+        Params: { channelId: string; messageId: string };
+    }>(
+        "/channels/:channelId/messages/:messageId",
+        {
+            onRequest: apiKeyAuth,
+            schema: fetchMessageSchema,
+        },
+        async (request) => {
+            const { channelId, messageId } = request.params;
+            return discordService.fetchMessage(channelId, messageId);
+        },
+    );
+
+    fastify.get<{
+        Params: { channelId: string };
+        Querystring: { limit: number; before?: string };
+    }>(
+        "/channels/:channelId/messages",
+        {
+            onRequest: apiKeyAuth,
+            schema: listMessagesSchema,
+        },
+        async (request) => {
+            return discordService.listMessages(request.params.channelId, request.query.limit, request.query.before);
+        }
     );
 
     fastify.post<{

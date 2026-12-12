@@ -35,3 +35,31 @@ export const sendMessageSchema = {
 		},
 	},
 };
+
+export const fetchMessageSchema = {
+	params: {
+		type: "object",
+		required: ["channelId", "messageId"],
+		properties: {
+			channelId: {
+				type: "string",
+				pattern: "^[0-9]{1,20}$",
+			},
+			messageId: {
+				type: "string",
+				pattern: "^[0-9]{1,20}$",
+			},
+		},
+	},
+};
+
+export const listMessagesSchema = {
+    params: sendMessageSchema.params,
+    querystring: {
+        type: "object",
+        properties: {
+            limit: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+            before: fetchMessageSchema.params.properties.messageId,
+        },
+    },
+};

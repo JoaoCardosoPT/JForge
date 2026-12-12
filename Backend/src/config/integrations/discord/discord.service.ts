@@ -1,9 +1,6 @@
 import { DiscordClient } from "./discord.client";
 
-type DiscordResource = { 
-    id: string; 
-    name: string 
-};
+type Message = { id: string; [field: string]: unknown };
 
 export class DiscordService {
     constructor(
@@ -34,7 +31,7 @@ export class DiscordService {
         channelId: string,
         messageId: string,
     ) {
-        return this.client.request(
+        return this.client.request<Message>(
             `/channels/${channelId}/messages/${messageId}`,
         );
     }
@@ -42,10 +39,11 @@ export class DiscordService {
     async listMessages(
         channelId: string,
         limit: number,
+        before?: string,
     ) {
-        return this.client.request(
-            `/channels/${channelId}/messages?limit=${limit}`,
-        );
+        const query = new URLSearchParams({ limit: String(limit) });
+        if (before) query.set("before", before);
+        return this.client.request<Message[]>(`/channels/${channelId}/messages?${query}`);
     }
     async listServers() {
         const servers = await this.client.request<{id: string; name: string}[]>(
@@ -55,10 +53,16 @@ export class DiscordService {
     }
 
     async listChannels(serverId: string) {
-        const channels = await this.client.request<{id: string; name: string}[]>(
+        const channels = await this.client.request<{id: string; name: string; type: number}[]>(
             `/guilds/${serverId}/channels`,
         );
-        return channels.map(({id, name}) => ({ id, name }));
+        return channels.map(({id, name, type}) => ({ id, name, type }));
+    }
+
+    async fetchmessage(channelId: string, messageId: string) {
+        return this.client.request(
+            `/channels/${channelId}/messages/${messageId}`,
+        );
     }
 }
 
